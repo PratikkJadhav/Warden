@@ -13,6 +13,10 @@ func ReadDirectory(path string) ([]DirectoryEntry, error) {
 	}
 	defer file.Close()
 
+	return readDirectory(file)
+}
+
+func readDirectory(file *os.File) ([]DirectoryEntry, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return nil, err
@@ -51,6 +55,7 @@ func ReadDirectory(path string) ([]DirectoryEntry, error) {
 	if f.DirectoryOffset+directorySize+FooterSize != uint64(fileSize) {
 		return nil, fmt.Errorf("invalid directory bounds")
 	}
+
 	maxInt := uint64(^uint(0) >> 1)
 	if directorySize > maxInt {
 		return nil, fmt.Errorf("directory is too large to fit in memory")
@@ -92,7 +97,6 @@ func ReadDirectory(path string) ([]DirectoryEntry, error) {
 	}
 
 	return entries, nil
-
 }
 
 func validateEntry(entry DirectoryEntry, directoryOffset uint64) error {
@@ -128,6 +132,10 @@ func ReadBlock(path string, entry DirectoryEntry) ([]byte, error) {
 	}
 	defer file.Close()
 
+	return readBlock(file, entry)
+}
+
+func readBlock(file *os.File, entry DirectoryEntry) ([]byte, error) {
 	block := make([]byte, entry.DataSize)
 
 	n, err := file.ReadAt(block, int64(entry.DataOffset))

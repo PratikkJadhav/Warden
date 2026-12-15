@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math/rand"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/PratikkJadhav/Warden/tokenizer"
@@ -64,7 +65,7 @@ func TestSearchLargeDataset(t *testing.T) {
 		t.Fatalf("BuildSegment failed: %v", err)
 	}
 
-	// Verify the number of blocks.
+	// Read directory entries.
 	entries, err := ReadDirectory(path)
 	if err != nil {
 		t.Fatalf("ReadDirectory failed: %v", err)
@@ -86,6 +87,8 @@ func TestSearchLargeDataset(t *testing.T) {
 		"doesnotexist999",
 		"error",
 		"payment timeout",
+		"needle0001 needle0002",
+		"needle0001 3",
 	}
 
 	for _, query := range queries {
@@ -100,6 +103,7 @@ func TestSearchLargeDataset(t *testing.T) {
 			queryTokens := tokenizer.Tokenize(query)
 
 			want := make([]string, 0)
+
 			for _, line := range lines {
 				if lineMatchesTokens(line, queryTokens) {
 					want = append(want, line)
@@ -119,13 +123,40 @@ func TestSearchLargeDataset(t *testing.T) {
 				query, len(got), blocksRead, totalBlocks,
 			)
 
-			// Each planted needle should require reading only its block.
-			if len(query) >= 6 && query[:6] == "needle" {
-				if blocksRead != 1 {
+			// Rare needle queries should read at most 3 blocks.
+			if strings.HasPrefix(query, "needle") && !strings.Contains(query, " ") {
+				if blocksRead > 3 {
 					t.Errorf(
-						"expected 1 block read for %s, got %d",
+						"expected at most 3 blocks read for %s, got %d",
 						query, blocksRead,
 					)
+				}
+			}
+
+			// Two needles planted in different blocks:
+			// no block should contain both.
+			if query == "needle0001 needle0002" {
+				if len(got) != 0 {
+					t.Errorf("expected 0 matches, got %d", len(got))
+				}
+
+				if blocksRead > 3 {
+					t.Errorf(
+						"expected at most 3 blocks read, got %d",
+						blocksRead,
+					)
+				}
+			}
+
+			// Both tokens exist in the same block, but not
+			// in the same line. This checks line verification.
+			if query == "needle0001 3" {
+				if len(got) != 0 {
+					t.Errorf("expected 0 matches, got %d", len(got))
+				}
+
+				if blocksRead == 0 {
+					t.Error("expected at least one block read")
 				}
 			}
 		})

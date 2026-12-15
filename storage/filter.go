@@ -5,20 +5,24 @@ import (
 	"os"
 )
 
-// ReadFilterLine reads one 64-byte Bloom filter line from a segment.
 func ReadFilterLine(path string, entry DirectoryEntry, lineIndex uint64) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	return readFilterLine(file, entry, lineIndex)
+}
+
+// ReadFilterLine reads one 64-byte Bloom filter line from a segment.
+func readFilterLine(file *os.File, entry DirectoryEntry, lineIndex uint64) ([]byte, error) {
 
 	numFilter := entry.FilterSize / uint64(BloomLineSize)
 
 	if lineIndex >= numFilter {
 		return nil, fmt.Errorf("LineIndex is greater than number of filters")
 	}
-
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer file.Close()
 
 	offset := entry.FilterOffset + lineIndex*uint64(BloomLineSize)
 
