@@ -592,7 +592,12 @@ func TestReadBlock(t *testing.T) {
 
 	want := []byte("ERROR payment timeout req=abc123\nINFO request completed status=200\n")
 
-	dataOffset, err := s.append(want)
+	compressed, err := compressBlock(want)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dataOffset, err := s.append(compressed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -602,7 +607,7 @@ func TestReadBlock(t *testing.T) {
 		FilterSize:   uint64(len(filter)),
 		K:            3,
 		DataOffset:   uint64(dataOffset),
-		DataSize:     uint64(len(want)),
+		DataSize:     uint64(len(compressed)),
 		RowCount:     2,
 	}
 

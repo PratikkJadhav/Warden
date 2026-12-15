@@ -1,8 +1,11 @@
 package storage
 
 import (
+	"bytes"
+	"compress/flate"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"os"
 )
 
@@ -136,16 +139,22 @@ func ReadBlock(path string, entry DirectoryEntry) ([]byte, error) {
 }
 
 func readBlock(file *os.File, entry DirectoryEntry) ([]byte, error) {
-	block := make([]byte, entry.DataSize)
+	compressed := make([]byte, entry.DataSize)
 
-	n, err := file.ReadAt(block, int64(entry.DataOffset))
+	n, err := file.ReadAt(compressed, int64(entry.DataOffset))
 	if err != nil {
 		return nil, err
 	}
 
-	if n != len(block) {
-		return nil, fmt.Errorf("incomplete block: read %d bytes, expected %d", n, len(block))
+	if n != len(compressed) {
+		return nil, fmt.Errorf("incomplete block: read %d bytes, expected %d", n, len(compressed))
 	}
 
-	return block, nil
+	return decompressBlock(compressed)
+}
+
+func decompressBlock(compressed []byte) ([]byte, error) {
+	r := flate.NewReader(bytes.NewReader(compressed))
+	defer r.Close()
+	return io.ReadAll(r)
 }

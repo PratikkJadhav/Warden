@@ -36,8 +36,8 @@ func main() {
 		word3 := words[rng.Intn(len(words))]
 
 		lines[i] = fmt.Sprintf(
-			"%d INFO service=%s action=%s status=%s request=%d",
-			baseTS+int64(i), word1, word2, word3, i,
+			"%d INFO service=%s action=%s status=%s request=%d trace_id=tr-%012d host=prod-ap-south-1a-node-04 env=production path=/api/v2/payments/checkout/confirm latency_ms=%d msg=processed_downstream_gateway_response_successfully_with_retry_budget_intact",
+			baseTS+int64(i), word1, word2, word3, i, i, i%250,
 		)
 	}
 
