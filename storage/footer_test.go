@@ -51,7 +51,7 @@ func TestDecodeFooterRejectsInvalidMagic(t *testing.T) {
 func TestDecodeFooterRejectsUnsupportedVersion(t *testing.T) {
 	f := footer{
 		Magic:   FooterMagic,
-		Version: 2,
+		Version: FormatVersion + 1,
 	}
 
 	_, err := DecodeFooter(f.Encode())

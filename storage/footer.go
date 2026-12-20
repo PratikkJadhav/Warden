@@ -7,7 +7,7 @@ import (
 
 const (
 	FooterSize    = 32
-	FormatVersion = uint32(1)
+	FormatVersion = uint32(2)
 )
 
 var FooterMagic = [8]byte{'W', 'A', 'R', 'D', 'E', 'N', '0', '1'}

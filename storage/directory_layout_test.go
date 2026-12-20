@@ -15,6 +15,8 @@ func TestDirectoryEntryBinaryLayout(t *testing.T) {
 		MinTimestamp: 0x4847464544434241,
 		MaxTimestamp: 0x5857565554535251,
 		RowCount:     0x6867666564636261,
+		DataCRC:      0x74737271,
+		RawSize:      0x84838281,
 	}
 
 	expected := []byte{
@@ -41,6 +43,12 @@ func TestDirectoryEntryBinaryLayout(t *testing.T) {
 
 		// RowCount: bytes 52-59
 		0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68,
+
+		// DataCRC: bytes 60-63
+		0x71, 0x72, 0x73, 0x74,
+
+		// RawSize: bytes 64-67
+		0x81, 0x82, 0x83, 0x84,
 	}
 
 	got := entry.Encode()

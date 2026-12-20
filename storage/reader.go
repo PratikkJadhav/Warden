@@ -9,6 +9,8 @@ import (
 	"os"
 )
 
+const MaxBlockRawSize = 256 << 20 // 256 MiB
+
 func ReadDirectory(path string) ([]DirectoryEntry, error) {
 	file, err := os.Open(path)
 	if err != nil {
@@ -103,6 +105,14 @@ func readDirectory(file *os.File) ([]DirectoryEntry, error) {
 }
 
 func validateEntry(entry DirectoryEntry, directoryOffset uint64) error {
+	if entry.K == 0 {
+		return fmt.Errorf("k must be greater than zero")
+	}
+
+	if entry.RawSize > MaxBlockRawSize {
+		return fmt.Errorf("raw size %d exceeds maximum %d", entry.RawSize, MaxBlockRawSize)
+	}
+
 	if entry.FilterSize == 0 {
 		return fmt.Errorf("filter size must be greater than zero")
 	}
@@ -138,6 +148,23 @@ func ReadBlock(path string, entry DirectoryEntry) ([]byte, error) {
 	return readBlock(file, entry)
 }
 
+func decompressBlock(compressed []byte, rawSize uint32) ([]byte, error) {
+	r := flate.NewReader(bytes.NewReader(compressed))
+	defer r.Close()
+
+	limited := io.LimitReader(r, int64(rawSize)+1)
+	out, err := io.ReadAll(limited)
+	if err != nil {
+		return nil, err
+	}
+
+	if uint64(len(out)) != uint64(rawSize) {
+		return nil, fmt.Errorf("decompressed block size mismatch: got %d bytes, expected %d", len(out), rawSize)
+	}
+
+	return out, nil
+}
+
 func readBlock(file *os.File, entry DirectoryEntry) ([]byte, error) {
 	compressed := make([]byte, entry.DataSize)
 
@@ -150,11 +177,10 @@ func readBlock(file *os.File, entry DirectoryEntry) ([]byte, error) {
 		return nil, fmt.Errorf("incomplete block: read %d bytes, expected %d", n, len(compressed))
 	}
 
-	return decompressBlock(compressed)
-}
+	gotCRC := crc32.ChecksumIEEE(compressed)
+	if gotCRC != entry.DataCRC {
+		return nil, fmt.Errorf("block data checksum mismatch: got %08x, want %08x", gotCRC, entry.DataCRC)
+	}
 
-func decompressBlock(compressed []byte) ([]byte, error) {
-	r := flate.NewReader(bytes.NewReader(compressed))
-	defer r.Close()
-	return io.ReadAll(r)
+	return decompressBlock(compressed, entry.RawSize)
 }

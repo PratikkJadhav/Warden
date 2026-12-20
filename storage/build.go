@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"fmt"
+	"hash/crc32"
 	"os"
 	"runtime"
 	"strings"
@@ -13,10 +14,14 @@ import (
 	"github.com/PratikkJadhav/Warden/tokenizer"
 )
 
+// const MaxBlockRawSize = 256 << 20 // 256 MiB
+
 type builtBlock struct {
 	filterBytes []byte
 	k           uint32
 	blockData   []byte
+	dataCRC     uint32
+	rawSize     uint32
 	minTS       int64
 	maxTS       int64
 	rowCount    uint64
@@ -84,6 +89,10 @@ func buildBlock(blockLines []string) builtBlock {
 	}
 
 	rawData := []byte(strings.Join(blockLines, "\n"))
+	if len(rawData) > MaxBlockRawSize {
+		return builtBlock{err: fmt.Errorf("block raw size %d exceeds maximum %d", len(rawData), MaxBlockRawSize)}
+	}
+
 	compressedData, err := compressBlock(rawData)
 	if err != nil {
 		return builtBlock{err: err}
@@ -93,6 +102,8 @@ func buildBlock(blockLines []string) builtBlock {
 		filterBytes: filter.Bytes(),
 		k:           uint32(filter.K()),
 		blockData:   compressedData,
+		dataCRC:     crc32.ChecksumIEEE(compressedData),
+		rawSize:     uint32(len(rawData)),
 		minTS:       minTS,
 		maxTS:       maxTS,
 		rowCount:    uint64(len(blockLines)),
@@ -175,6 +186,8 @@ func BuildSegment(dir string, lines []string, linesPerBlock int) (path string, e
 			MinTimestamp: blk.minTS,
 			MaxTimestamp: blk.maxTS,
 			RowCount:     blk.rowCount,
+			DataCRC:      blk.dataCRC,
+			RawSize:      blk.rawSize,
 		}
 	}
 

@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-const DirectoryEntrySize = 60
+const DirectoryEntrySize = 68
 
 type DirectoryEntry struct {
 	FilterOffset uint64
@@ -16,6 +16,8 @@ type DirectoryEntry struct {
 	MinTimestamp int64
 	MaxTimestamp int64
 	RowCount     uint64
+	DataCRC      uint32
+	RawSize      uint32
 }
 
 func (e DirectoryEntry) Encode() []byte {
@@ -44,6 +46,12 @@ func (e DirectoryEntry) Encode() []byte {
 	pos += 8
 
 	binary.LittleEndian.PutUint64(buf[pos:], e.RowCount)
+	pos += 8
+
+	binary.LittleEndian.PutUint32(buf[pos:], e.DataCRC)
+	pos += 4
+
+	binary.LittleEndian.PutUint32(buf[pos:], e.RawSize)
 
 	return buf
 }
@@ -77,6 +85,12 @@ func DecodeDirectoryEntry(buf []byte) (DirectoryEntry, error) {
 	pos += 8
 
 	e.RowCount = binary.LittleEndian.Uint64(buf[pos:])
+	pos += 8
+
+	e.DataCRC = binary.LittleEndian.Uint32(buf[pos:])
+	pos += 4
+
+	e.RawSize = binary.LittleEndian.Uint32(buf[pos:])
 
 	return e, nil
 }

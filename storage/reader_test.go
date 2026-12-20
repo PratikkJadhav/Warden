@@ -576,6 +576,46 @@ func TestReadDirectoryRejectsDataRangeBeyondDirectory(t *testing.T) {
 	}
 }
 
+func TestReadBlockRejectsCorruptedData(t *testing.T) {
+	dir := t.TempDir()
+
+	path, err := BuildSegment(dir, []string{
+		"1700000000000 ERROR payment timeout req=abc123",
+		"1700000000001 INFO request completed status=200",
+	}, 10)
+	if err != nil {
+		t.Fatalf("BuildSegment failed: %v", err)
+	}
+
+	entries, err := ReadDirectory(path)
+	if err != nil {
+		t.Fatalf("ReadDirectory failed: %v", err)
+	}
+
+	file, err := os.OpenFile(path, os.O_RDWR, 0644)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var b [1]byte
+	if _, err := file.ReadAt(b[:], int64(entries[0].DataOffset)); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	b[0] ^= 0xFF
+	if _, err := file.WriteAt(b[:], int64(entries[0].DataOffset)); err != nil {
+		file.Close()
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := ReadBlock(path, entries[0]); err == nil {
+		t.Fatal("expected checksum error for corrupted block data")
+	}
+}
+
 func TestReadBlock(t *testing.T) {
 	dir := t.TempDir()
 
@@ -609,6 +649,8 @@ func TestReadBlock(t *testing.T) {
 		DataOffset:   uint64(dataOffset),
 		DataSize:     uint64(len(compressed)),
 		RowCount:     2,
+		DataCRC:      crc32.ChecksumIEEE(compressed),
+		RawSize:      uint32(len(want)),
 	}
 
 	if err := s.Finalize([]DirectoryEntry{entry}); err != nil {
