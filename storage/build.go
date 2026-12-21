@@ -43,11 +43,14 @@ func compressBlock(raw []byte) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// extractTimestamp parses a leading non-negative integer timestamp before the first space.
+// extractTimestamp parses a leading non-negative integer timestamp (up to 18 digits) before the first space.
 func extractTimestamp(line string) (int64, bool) {
 	var ts int64
 	i := 0
 	for i < len(line) && line[i] >= '0' && line[i] <= '9' {
+		if i == 18 {
+			return 0, false
+		}
 		ts = ts*10 + int64(line[i]-'0')
 		i++
 	}
